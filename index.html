@@ -1869,7 +1869,6 @@ function activarAudio(){
     audioCtx.resume();
     audioDesbloqueado = true;
     document.getElementById('banner-audio').classList.add('oculto');
-    pitar();
     anunciarPedidoNuevo();
     mostrarAviso('Alertas de sonido activadas.', 'exito');
   }catch(e){
@@ -1877,16 +1876,38 @@ function activarAudio(){
   }
 }
 
+// Claxon de camión viejo: dos bocinazos graves, ásperos y desafinados (Web Audio, sin archivos de sonido)
+function construirClaxon(ctx, destino, t0){
+  const curva = new Float32Array(1024);
+  for(let i=0;i<curva.length;i++){ const x = i/512 - 1; curva[i] = Math.tanh(x*4); }
+  const distorsion = ctx.createWaveShaper(); distorsion.curve = curva;
+  const filtro = ctx.createBiquadFilter(); filtro.type = 'lowpass'; filtro.frequency.value = 1800; filtro.Q.value = 2;
+  const maestro = ctx.createGain(); maestro.gain.value = 0.6;
+  distorsion.connect(filtro); filtro.connect(maestro); maestro.connect(destino);
+  [[0, 0.55], [0.72, 0.95]].forEach(([inicio, dur])=>{
+    const t = t0 + inicio;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(1, t + 0.04);
+    g.gain.setValueAtTime(1, t + dur - 0.08);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    g.connect(distorsion);
+    [150, 189, 151.5].forEach(f=>{
+      const o = ctx.createOscillator();
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(f * 1.04, t);
+      o.frequency.exponentialRampToValueAtTime(f, t + 0.08);
+      o.frequency.linearRampToValueAtTime(f * 0.97, t + dur);
+      o.connect(g); o.start(t); o.stop(t + dur + 0.05);
+    });
+  });
+}
 function anunciarPedidoNuevo(){
   if(!document.getElementById('chk-sonido').checked) return;
   try{
-    if(!('speechSynthesis' in window)) return;
-    speechSynthesis.cancel();
-    const utter = new SpeechSynthesisUtterance('Ey, güeyes, ya cayó');
-    utter.lang = 'es-MX';
-    utter.rate = 1;
-    utter.volume = 1;
-    speechSynthesis.speak(utter);
+    if(!audioCtx) audioCtx = new (window.AudioContext||window.webkitAudioContext)();
+    if(audioCtx.state === 'suspended') audioCtx.resume();
+    construirClaxon(audioCtx, audioCtx.destination, audioCtx.currentTime + 0.02);
   }catch(e){}
 }
 
@@ -1948,7 +1969,7 @@ async function refrescarCocina(){
     delDia.forEach((p, i)=>{ p.numDia = i + 1; });
     const activos = delDia.filter(p=> p.estado !== 'entregado');
     if(!primerCargaCocina && activos.length > ultimoConteoPedidos){
-      pitar(); flashAlerta(); vibrarSiPosible(); flashTitulo(); anunciarPedidoNuevo();
+      anunciarPedidoNuevo(); flashAlerta(); vibrarSiPosible(); flashTitulo();
       mostrarAviso('🔥 ¡Nuevo pedido recibido!', 'info');
     }
 
