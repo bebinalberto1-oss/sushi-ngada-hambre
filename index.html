@@ -1882,7 +1882,7 @@ function anunciarPedidoNuevo(){
   try{
     if(!('speechSynthesis' in window)) return;
     speechSynthesis.cancel();
-    const utter = new SpeechSynthesisUtterance('Ya cayó pedido');
+    const utter = new SpeechSynthesisUtterance('Ey, güeyes, ya cayó');
     utter.lang = 'es-MX';
     utter.rate = 1;
     utter.volume = 1;
@@ -1895,7 +1895,7 @@ function anunciarPedidoCorregido(){
   if(!document.getElementById('chk-sonido').checked) return;
   try{
     if(!('speechSynthesis' in window)) return;
-    const utter = new SpeechSynthesisUtterance('Pedido corregido, Pancho y Oli');
+    const utter = new SpeechSynthesisUtterance('Pedido corregido, Panchito y Less');
     utter.lang = 'es-MX';
     utter.rate = 1;
     utter.volume = 1;
