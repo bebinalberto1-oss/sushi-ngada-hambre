@@ -1876,30 +1876,38 @@ function activarAudio(){
   }
 }
 
-// Claxon de camión viejo: dos bocinazos graves, ásperos y desafinados (Web Audio, sin archivos de sonido)
-function construirClaxon(ctx, destino, t0){
-  const curva = new Float32Array(1024);
-  for(let i=0;i<curva.length;i++){ const x = i/512 - 1; curva[i] = Math.tanh(x*4); }
-  const distorsion = ctx.createWaveShaper(); distorsion.curve = curva;
-  const filtro = ctx.createBiquadFilter(); filtro.type = 'lowpass'; filtro.frequency.value = 1800; filtro.Q.value = 2;
-  const maestro = ctx.createGain(); maestro.gain.value = 0.6;
-  distorsion.connect(filtro); filtro.connect(maestro); maestro.connect(destino);
-  [[0, 0.55], [0.72, 0.95]].forEach(([inicio, dur])=>{
+// Balido de chiva (cabra): "meeeeh" tembloroso y nasal, dos veces (Web Audio, sin archivos de sonido)
+function construirChiva(ctx, destino, t0){
+  const maestro = ctx.createGain(); maestro.gain.value = 0.85; maestro.connect(destino);
+  // [inicio, duración, tono inicial Hz, tono final Hz]
+  [[0, 1.0, 520, 400], [1.25, 0.65, 480, 380]].forEach(([inicio, dur, f0, f1])=>{
     const t = t0 + inicio;
     const g = ctx.createGain();
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(1, t + 0.04);
-    g.gain.setValueAtTime(1, t + dur - 0.08);
+    g.gain.exponentialRampToValueAtTime(0.9, t + 0.06);
+    g.gain.setValueAtTime(0.9, t + dur - 0.15);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    g.connect(distorsion);
-    [150, 189, 151.5].forEach(f=>{
-      const o = ctx.createOscillator();
-      o.type = 'sawtooth';
-      o.frequency.setValueAtTime(f * 1.04, t);
-      o.frequency.exponentialRampToValueAtTime(f, t + 0.08);
-      o.frequency.linearRampToValueAtTime(f * 0.97, t + dur);
-      o.connect(g); o.start(t); o.stop(t + dur + 0.05);
-    });
+    // temblor de volumen (~30 veces por segundo): lo que hace que suene a "mee-ee-ee-eh"
+    const temblor = ctx.createGain(); temblor.gain.value = 0.55;
+    const lfo = ctx.createOscillator(); lfo.frequency.value = 30;
+    const lfoG = ctx.createGain(); lfoG.gain.value = 0.45;
+    lfo.connect(lfoG); lfoG.connect(temblor.gain);
+    // dos resonancias nasales (vocal "e"/"a" cerrada)
+    const f1n = ctx.createBiquadFilter(); f1n.type = 'bandpass'; f1n.frequency.value = 850; f1n.Q.value = 4;
+    const f2n = ctx.createBiquadFilter(); f2n.type = 'bandpass'; f2n.frequency.value = 1900; f2n.Q.value = 5;
+    const suma = ctx.createGain(); suma.gain.value = 2.2;
+    f1n.connect(suma); f2n.connect(suma);
+    suma.connect(temblor); temblor.connect(g); g.connect(maestro);
+    const o = ctx.createOscillator(); o.type = 'sawtooth';
+    o.frequency.setValueAtTime(f0, t);
+    o.frequency.linearRampToValueAtTime(f0 * 1.06, t + 0.12);
+    o.frequency.linearRampToValueAtTime(f1, t + dur);
+    // vibrato lento + irregular del tono
+    const vib = ctx.createOscillator(); vib.frequency.value = 7;
+    const vibG = ctx.createGain(); vibG.gain.value = 14;
+    vib.connect(vibG); vibG.connect(o.frequency);
+    o.connect(f1n); o.connect(f2n);
+    [o, lfo, vib].forEach(x=>{ x.start(t); x.stop(t + dur + 0.05); });
   });
 }
 function anunciarPedidoNuevo(){
@@ -1907,7 +1915,7 @@ function anunciarPedidoNuevo(){
   try{
     if(!audioCtx) audioCtx = new (window.AudioContext||window.webkitAudioContext)();
     if(audioCtx.state === 'suspended') audioCtx.resume();
-    construirClaxon(audioCtx, audioCtx.destination, audioCtx.currentTime + 0.02);
+    construirChiva(audioCtx, audioCtx.destination, audioCtx.currentTime + 0.02);
   }catch(e){}
 }
 
@@ -1916,7 +1924,7 @@ function anunciarPedidoCorregido(){
   if(!document.getElementById('chk-sonido').checked) return;
   try{
     if(!('speechSynthesis' in window)) return;
-    const utter = new SpeechSynthesisUtterance('Pedido corregido, Panchito y Lesly');
+    const utter = new SpeechSynthesisUtterance('Se modificó el pedido, amores');
     utter.lang = 'es-MX';
     utter.rate = 1;
     utter.volume = 1;
